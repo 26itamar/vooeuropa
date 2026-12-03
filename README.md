@@ -45,24 +45,18 @@ python3 buscar_passagens.py --fonte serpapi --passo 2 --max-consultas 50
 
 Códigos de saída: `0` encontrou ofertas, `1` sem chave de API, `2` argumentos inválidos, `3` nenhuma oferta dentro dos critérios.
 
-## Alerta automático no Telegram / WhatsApp
+## Alerta automático no Telegram
 
 O workflow `.github/workflows/monitorar-passagens.yml` roda **todo dia** no GitHub Actions
 (grátis) e manda mensagem quando aparece passagem abaixo de R$ 4.000. Ele testa 6 combinações
 de datas por dia, alternando, e cobre o mês inteiro a cada 4 dias (~180 buscas/mês na SerpApi).
 
-### 1. Configure pelo menos um canal
+### 1. Crie o bot do Telegram
 
-**Telegram (recomendado)**
 1. No Telegram, fale com [@BotFather](https://t.me/BotFather), envie `/newbot` e siga os passos. Guarde o *token*.
 2. Abra o seu bot novo e envie `/start`.
 3. Descubra o seu chat id: `TELEGRAM_BOT_TOKEN=seu_token python3 notificar.py --chat-id`
    (ou abra `https://api.telegram.org/bot<SEU_TOKEN>/getUpdates` no navegador e procure `"chat":{"id":...`).
-
-**WhatsApp (via [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/), grátis)**
-1. Adicione o número do CallMeBot indicado no site aos seus contatos.
-2. Envie para ele pelo WhatsApp: `I allow callmebot to send me messages`.
-3. Você recebe uma *apikey* de resposta.
 
 ### 2. Cadastre os secrets no GitHub
 
@@ -72,7 +66,6 @@ Em **Settings → Secrets and variables → Actions → New repository secret**:
 |--------|-------|
 | `SERPAPI_KEY` | chave da SerpApi |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | do passo do Telegram |
-| `WHATSAPP_PHONE` / `CALLMEBOT_APIKEY` | seu número com DDI (`+55...`) e a apikey do CallMeBot |
 
 ### 3. Teste
 

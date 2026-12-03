@@ -390,7 +390,7 @@ def montar_parser() -> argparse.ArgumentParser:
                    help="[serpapi] consulta so N combinacoes de datas por dia, alternando entre dias "
                         "(economiza buscas em execucoes automaticas)")
     p.add_argument("--notificar", action="store_true",
-                   help="envia as ofertas encontradas por Telegram/WhatsApp (veja notificar.py)")
+                   help="envia as ofertas encontradas pelo Telegram (veja notificar.py)")
     p.add_argument("--limite", type=int, default=20, help="quantas ofertas mostrar (padrao: 20)")
     p.add_argument("--csv", help="salva os resultados em CSV")
     p.add_argument("--json", help="salva os resultados em JSON")
@@ -464,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.notificar and ofertas:
         import notificar
         if not notificar.canais_configurados():
-            print("Aviso: --notificar sem Telegram/WhatsApp configurado.", file=sys.stderr)
+            print("Aviso: --notificar sem Telegram configurado.", file=sys.stderr)
         for canal, status in notificar.enviar(mensagem_alerta(ofertas, crit)).items():
             print(f"Notificacao {canal}: {status}")
     return 0 if ofertas else 3

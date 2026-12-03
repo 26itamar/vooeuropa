@@ -1,13 +1,11 @@
 """
-Envio de notificacoes por Telegram e/ou WhatsApp (via CallMeBot).
+Envio de notificacoes pelo Telegram.
 
 Variaveis de ambiente:
   TELEGRAM_BOT_TOKEN   token do bot criado no @BotFather
   TELEGRAM_CHAT_ID     id do chat (descubra com: python3 notificar.py --chat-id)
-  WHATSAPP_PHONE       seu numero com DDI, ex.: +55...
-  CALLMEBOT_APIKEY     apikey recebida do CallMeBot
 
-Os canais sao usados se as variaveis estiverem definidas. Uso direto:
+Uso direto:
   python3 notificar.py --teste      envia uma mensagem de teste
   python3 notificar.py --chat-id    mostra o chat id de quem mandou mensagem ao bot
 """
@@ -18,7 +16,6 @@ import json
 import os
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
 
 TIMEOUT_S = 30
@@ -43,8 +40,6 @@ def canais_configurados() -> list[str]:
     canais = []
     if os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"):
         canais.append("telegram")
-    if os.environ.get("WHATSAPP_PHONE") and os.environ.get("CALLMEBOT_APIKEY"):
-        canais.append("whatsapp")
     return canais
 
 
@@ -58,21 +53,10 @@ def enviar_telegram(texto: str) -> None:
         raise RuntimeError(resp.get("description", "erro desconhecido"))
 
 
-def enviar_whatsapp(texto: str) -> None:
-    params = urllib.parse.urlencode({
-        "phone": os.environ["WHATSAPP_PHONE"],
-        "text": texto[:1500],
-        "apikey": os.environ["CALLMEBOT_APIKEY"],
-    })
-    resp = _request(f"https://api.callmebot.com/whatsapp.php?{params}")
-    if "error" in resp.lower() and "queued" not in resp.lower():
-        raise RuntimeError(resp.strip()[:300])
-
-
 def enviar(texto: str) -> dict[str, str]:
     """Envia para todos os canais configurados. Retorna {canal: 'ok' | mensagem de erro}."""
     resultado = {}
-    for canal, func in (("telegram", enviar_telegram), ("whatsapp", enviar_whatsapp)):
+    for canal, func in (("telegram", enviar_telegram),):
         if canal not in canais_configurados():
             continue
         try:
@@ -107,7 +91,7 @@ def main(argv: list[str]) -> int:
         return descobrir_chat_id()
     if "--teste" in argv:
         if not canais_configurados():
-            print("Nenhum canal configurado. Veja as variaveis no topo de notificar.py.")
+            print("Telegram nao configurado. Defina TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.")
             return 1
         res = enviar("Teste do vooeuropa: as notificacoes de passagens estao funcionando!")
         for canal, status in res.items():
