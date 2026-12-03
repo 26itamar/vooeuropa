@@ -249,8 +249,22 @@ def parse_serpapi(resposta: dict, origem: str, ida: str, volta: str) -> list[Ofe
     return ofertas
 
 
-def buscar_serpapi(crit: Criterios, api_key: str, passo: int, max_consultas: int) -> list[Oferta]:
+def fatia_do_dia(pares: list, tamanho: int, hoje: dt.date | None = None) -> list:
+    """Divide os pares em blocos de `tamanho` e devolve o bloco do dia (rodizio diario)."""
+    if tamanho <= 0 or len(pares) <= tamanho:
+        return pares
+    blocos = -(-len(pares) // tamanho)
+    i = (hoje or dt.date.today()).toordinal() % blocos
+    return pares[i * tamanho:(i + 1) * tamanho]
+
+
+def buscar_serpapi(crit: Criterios, api_key: str, passo: int, max_consultas: int,
+                   rodizio: int = 0) -> list[Oferta]:
     pares = pares_de_datas(crit, passo)
+    if rodizio:
+        total = len(pares)
+        pares = fatia_do_dia(pares, rodizio)
+        print(f"  [google-flights] rodizio diario: {len(pares)} de {total} combinacoes hoje", file=sys.stderr)
     if len(pares) > max_consultas:
         crit.erros.append(
             f"[serpapi] {len(pares)} combinacoes de datas; limitando a {max_consultas} "
@@ -372,6 +386,11 @@ def montar_parser() -> argparse.ArgumentParser:
     p.add_argument("--fonte", choices=["auto", "travelpayouts", "serpapi"], default="auto")
     p.add_argument("--passo", type=int, default=4, help="[serpapi] intervalo em dias entre datas de ida (padrao: 4)")
     p.add_argument("--max-consultas", type=int, default=25, help="[serpapi] limite de chamadas (padrao: 25)")
+    p.add_argument("--rodizio", type=int, default=0,
+                   help="[serpapi] consulta so N combinacoes de datas por dia, alternando entre dias "
+                        "(economiza buscas em execucoes automaticas)")
+    p.add_argument("--notificar", action="store_true",
+                   help="envia as ofertas encontradas por Telegram/WhatsApp (veja notificar.py)")
     p.add_argument("--limite", type=int, default=20, help="quantas ofertas mostrar (padrao: 20)")
     p.add_argument("--csv", help="salva os resultados em CSV")
     p.add_argument("--json", help="salva os resultados em JSON")
@@ -422,7 +441,7 @@ def main(argv: list[str] | None = None) -> int:
         ofertas += buscar_travelpayouts(crit, tp_token)
     if usar_serp:
         print("Consultando Google Flights (SerpApi)...", file=sys.stderr)
-        ofertas += buscar_serpapi(crit, serp_key, args.passo, args.max_consultas)
+        ofertas += buscar_serpapi(crit, serp_key, args.passo, args.max_consultas, args.rodizio)
 
     encontradas = len(ofertas)
     ofertas = deduplicar([o for o in ofertas if crit.aceita(o)])
@@ -441,7 +460,27 @@ def main(argv: list[str] | None = None) -> int:
         print("\nObs.: precos podem mudar; confirme no site antes de comprar.")
 
     salvar(ofertas, args.csv, args.json)
+
+    if args.notificar and ofertas:
+        import notificar
+        if not notificar.canais_configurados():
+            print("Aviso: --notificar sem Telegram/WhatsApp configurado.", file=sys.stderr)
+        for canal, status in notificar.enviar(mensagem_alerta(ofertas, crit)).items():
+            print(f"Notificacao {canal}: {status}")
     return 0 if ofertas else 3
+
+
+def mensagem_alerta(ofertas: list[Oferta], crit: Criterios, maximo: int = 5) -> str:
+    linhas = [f"✈️ Passagem abaixo de {formatar_brl(crit.preco_max)}!", ""]
+    for o in ofertas[:maximo]:
+        linhas.append(f"{formatar_brl(o.preco_brl)} | {o.origem}-{o.destino} | {o.ida} a {o.volta} "
+                      f"({o.dias} dias) | {o.companhias}")
+        if o.link:
+            linhas.append(o.link)
+        linhas.append("")
+    if len(ofertas) > maximo:
+        linhas.append(f"...e mais {len(ofertas) - maximo} ofertas.")
+    return "\n".join(linhas).strip()
 
 
 if __name__ == "__main__":

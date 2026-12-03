@@ -1,0 +1,42 @@
+name: Monitorar passagens
+
+on:
+  schedule:
+    # Todo dia as 13:17 UTC (08:17 no horario do Acre)
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: "So enviar uma mensagem de teste (nao busca passagens)"
+        type: boolean
+        default: true
+
+jobs:
+  monitorar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+      TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
+      CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Mensagem de teste
+        if: github.event_name == 'workflow_dispatch' && inputs.teste
+        run: python3 notificar.py --teste
+
+      - name: Buscar passagens e notificar
+        if: github.event_name == 'schedule' || !inputs.teste
+        run: |
+          set +e
+          python3 buscar_passagens.py --preco-max 4000 --passo 2 --rodizio 6 --notificar
+          code=$?
+          # 3 = nenhuma oferta abaixo do preco (nao e falha)
+          if [ $code -ne 0 ] && [ $code -ne 3 ]; then exit $code; fi

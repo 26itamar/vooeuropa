@@ -2,6 +2,7 @@ import datetime as dt
 import os
 import sys
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -85,6 +86,30 @@ class TestUtil(unittest.TestCase):
     def test_deduplicar_ordena_por_preco(self):
         a, b = oferta(preco_brl=3900), oferta(preco_brl=3100)
         self.assertEqual([o.preco_brl for o in bp.deduplicar([a, b, a])], [3100, 3900])
+
+
+class TestAutomacao(unittest.TestCase):
+    def test_rodizio_cobre_todos_os_pares(self):
+        pares = list(range(20))
+        vistos = set()
+        for d in range(10):
+            fatia = bp.fatia_do_dia(pares, 6, dt.date(2027, 1, 1) + dt.timedelta(days=d))
+            self.assertLessEqual(len(fatia), 6)
+            vistos.update(fatia)
+        self.assertEqual(vistos, set(pares))
+
+    def test_mensagem_alerta(self):
+        msg = bp.mensagem_alerta([oferta(preco_brl=3500, companhias="TAP")], criterios())
+        self.assertIn("R$ 3.500,00", msg)
+        self.assertIn("LPB-LIS", msg)
+
+    def test_canais_configurados(self):
+        import notificar
+        env = {"TELEGRAM_BOT_TOKEN": "x", "TELEGRAM_CHAT_ID": "1"}
+        with unittest.mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(notificar.canais_configurados(), ["telegram"])
+        with unittest.mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(notificar.canais_configurados(), [])
 
 
 if __name__ == "__main__":
